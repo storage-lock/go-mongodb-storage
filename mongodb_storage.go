@@ -107,8 +107,13 @@ func (x *MongoStorage) GetName() string {
 }
 
 // Capabilities 声明 MongoDB 存储支持的能力
-// MongoDB 通过唯一索引 + 条件更新支持 CAS，
-// 通过 NTP 时间源提供可靠时间，且支持 Change Streams 作为 Watch 能力
+// MongoDB 通过唯一索引 + 条件更新支持 CAS；
+// 时间优先取服务端时间（hello 命令的 localTime），失败再退回可注入的 TimeProvider
+// （缺省 nil 即纯服务端时间）。
+//
+// Watch 目前是 500ms 轮询（storage.NewPollingLockWatcher），**没有**使用 Change
+// Streams：Change Streams 需要副本集/分片集群与额外权限，单节点部署会直接不可用；
+// 轮询在所有部署形态下都能工作。能力声明是真实的（Watch 可用），实现是轮询降级。
 func (x *MongoStorage) Capabilities() []storage.StorageCapability {
 	return []storage.StorageCapability{
 		storage.CapabilityCAS,
