@@ -214,6 +214,15 @@ func TestMongoStorage_Mutations(t *testing.T) {
 	mongoDeleteOne = func(*mongo.Collection, context.Context, any) (*mongo.DeleteResult, error) {
 		return &mongo.DeleteResult{}, nil
 	}
+	// 没删到时补一次只按 _id 的读探针：记录真的不存在 → ErrLockNotFound（合约硬错误）
+	mongoFindOne = func(*mongo.Collection, context.Context, any) *mongo.SingleResult {
+		return mongo.NewSingleResultFromDocument(bson.D{}, mongo.ErrNoDocuments, nil)
+	}
+	assert.ErrorIs(t, s.DeleteWithVersion(ctx, "id", 1, info), storage_lock.ErrLockNotFound)
+	// 记录仍在（只是版本/owner 不匹配）→ ErrVersionMiss（可重试的 CAS 失败）
+	mongoFindOne = func(*mongo.Collection, context.Context, any) *mongo.SingleResult {
+		return mongo.NewSingleResultFromDocument(bson.D{{Key: "lock_json_string", Value: "{}"}}, nil, nil)
+	}
 	assert.ErrorIs(t, s.DeleteWithVersion(ctx, "id", 1, info), storage_lock.ErrVersionMiss)
 	mongoDeleteOne = func(*mongo.Collection, context.Context, any) (*mongo.DeleteResult, error) {
 		return nil, errors.New("delete failed")

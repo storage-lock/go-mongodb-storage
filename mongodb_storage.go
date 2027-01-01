@@ -228,9 +228,16 @@ func (x *MongoStorage) DeleteWithVersion(ctx context.Context, lockId string, exc
 		return err
 	}
 	if rs.DeletedCount == 0 {
-		// TODO 这里返回的错误是不够准确的，可能还会出现：
-		// 1. 锁不存在
-		// 2. 锁存在但是不属于这个owner
+		// 一次删除没命中，原因无法从 DeletedCount 本身区分：锁不存在、版本不匹配、
+		// owner 不匹配（filter 同时带了 owner_id 与 version 两个条件）。按 storage.go
+		// 的合约，DeleteWithVersion 的"没删到"统一是 ErrVersionMiss —— 对上层而言
+		// 三者语义相同：这次条件删除的前提已不成立，不是存储故障，调用方按可重试处理
+		// （go-storage-lock 的 tryUnlock / sweep 都是 errors.Is(err, ErrVersionMiss)）。
+		// 为了不把"不存在"错报成"版本冲突"影响排障，这里再补一次只按 _id 的读探针：
+		// 记录真的不存在时才返回 ErrLockNotFound（合约规定的硬错误）。
+		if _, err := x.Get(ctx, lockId); err != nil && errors.Is(err, storage_lock.ErrLockNotFound) {
+			return storage_lock.ErrLockNotFound
+		}
 		return storage_lock.ErrVersionMiss
 	}
 	return nil
