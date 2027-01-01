@@ -3,6 +3,7 @@ package mongodb_storage
 import (
 	"context"
 	"errors"
+	"fmt"
 	"github.com/golang-infrastructure/go-iterator"
 	ntp_time_provider "github.com/storage-lock/go-ntp-time-provider"
 	"github.com/storage-lock/go-storage"
@@ -295,6 +296,24 @@ func (x *MongoStorage) serverTime(ctx context.Context) (time.Time, error) {
 		return time.Time{}, ErrMongoNotInit
 	}
 	return mongoServerTime(x.client, x.options.DatabaseName, ctx)
+}
+
+// Health 实现 storage.HealthCheckable：对服务器做一次 ping，验证
+// 到 mongod / replset / mongos 的拓扑仍然可写可读。
+//
+// ping 走的是当前 client 的连接池，不制造额外会话；失败时直接返回底层错误，
+// 运维能从 /health 看到「连接被拒」「primary 丢失」这类原因。
+func (x *MongoStorage) Health(ctx context.Context) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if x.client == nil {
+		return fmt.Errorf("mongodb storage not initialized (client is nil), check Init")
+	}
+	if err := x.client.Ping(ctx, nil); err != nil {
+		return fmt.Errorf("mongodb storage health probe failed: %w", err)
+	}
+	return nil
 }
 
 func (x *MongoStorage) Close(ctx context.Context) error {

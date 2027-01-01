@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- feat: 实现 `storage.HealthCheckable`：`client.Ping(ctx, nil)` 做真实 ping，客户端为 nil 或 ping 失败即不健康。
+- test: `health_test.go` 连真实 mongod 覆盖健康 / Close 后 / 零值三条路径。
 - fix: `DeleteWithVersion` 在删除未命中时补一次只按 `_id` 的读探针：记录真的不存在返回 `ErrLockNotFound`（合约硬错误），存在但版本/owner 不匹配仍返回 `ErrVersionMiss`（可重试），不再把"不存在"一律报成版本冲突。
 - test: `TestMongoStorage_Mutations` 增加两种未命中场景的断言。
 
