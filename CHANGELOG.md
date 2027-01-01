@@ -1,6 +1,7 @@
 # Changelog
 
-## Unreleased
+## v0.2.0
+_发布日期：2027-01-01_
 
 - feat: 实现 `storage.HealthCheckable`：`client.Ping(ctx, nil)` 做真实 ping，客户端为 nil 或 ping 失败即不健康。
 - test: `health_test.go` 连真实 mongod 覆盖健康 / Close 后 / 零值三条路径。
